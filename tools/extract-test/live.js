@@ -32,6 +32,8 @@ const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) A
       for (const wait of [1500, 2000, 3000, 4000, 5000]) {
         await new Promise(r => setTimeout(r, wait));
         out = JSON.parse(await page.evaluate(script));
+        out.pageTitle = await page.title();
+        out.snippet = await page.evaluate(() => (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 160));
         if (out.price) break;
       }
     } catch (e) {
@@ -42,6 +44,7 @@ const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) A
     console.log(`\n[${verdict}] ${url}`);
     console.log(`  prezzo: ${out.price || '-'}  fonte: ${out.source || '-'}  valuta: ${out.currency || '-'}  disponibile: ${out.available}`);
     console.log(`  titolo: ${(out.title || '').slice(0, 90)}`);
+    if (!out.price) console.log(`  <title>: ${out.pageTitle || '-'}\n  testo: ${out.snippet || '-'}`);
     if (out.error) console.log(`  errore: ${out.error}`);
     await page.close();
   }

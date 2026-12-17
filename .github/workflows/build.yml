@@ -55,8 +55,12 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace
       - name: Prepara il file
         run: cp app/build/outputs/apk/release/app-release.apk "TrackerPrezzi-${{ github.run_number }}.apk"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TrackerPrezzi-${{ github.run_number }}
-          path: TrackerPrezzi-*.apk
-          retention-days: 1
+      - name: Consegna l'APK su un ramo temporaneo
+        run: |
+          mkdir consegna && cp TrackerPrezzi-*.apk consegna/
+          cd consegna
+          git init -q -b apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -qm "APK ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" apk

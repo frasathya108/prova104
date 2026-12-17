@@ -50,7 +50,7 @@
     image: '', available: null, source: '', blocked: false, selectorMissing: false
   };
   function setPrice(p, source, machine) {
-    if (res.price || !p) return false;
+    if (res.price || !p || subitoGone) return false;
     p = clean(p);
     if (!DIGIT.test(p)) return false;
     res.price = p; res.source = source; res.machine = !!machine;
@@ -126,39 +126,57 @@
     }
     return undefined;
   }
+  // Su Subito la pagina contiene anche altri annunci (suggeriti, simili): il prezzo va preso
+  // solo dall'annuncio con lo stesso ID del link, e un annuncio scaduto non ha prezzo.
+  var subitoGone = false;
+  function subitoPrice(features) {
+    var pf = null;
+    if (Array.isArray(features)) {
+      for (var i = 0; i < features.length; i++) if (features[i] && features[i].uri === '/price') pf = features[i];
+    } else if (features && typeof features === 'object') {
+      pf = features['/price'];
+    }
+    var vals = pf && asArray(pf.values);
+    if (!vals || !vals.length) return false;
+    var v = vals[0];
+    if (v.key != null && /^\d+([.,]\d+)?$/.test(String(v.key))) return setPrice(String(v.key), 'subito', true);
+    return setPrice(firstPriceToken(v.value || v.key || ''), 'subito', false);
+  }
   function subito() {
     if (!/(^|\.)subito\.it$/.test(host)) return;
+    var bodyText = document.body ? clean(document.body.textContent).slice(0, 30000) : '';
+    var gone = /annuncio non esiste pi|annuncio (e' |è )?(scaduto|stato rimosso|rimosso)|annuncio non (e' |è )?pi(u'|ù) disponibile|oggetto venduto/i;
+    if (gone.test(clean(document.title)) || gone.test(text(q('h1'))) || gone.test(bodyText.slice(0, 3000))) {
+      subitoGone = true;
+      res.available = false;
+      res.price = ''; res.source = ''; res.machine = false;
+      return;
+    }
+    var m = location.pathname.match(/-(\d{6,})\.htm/);
+    var adId = m ? m[1] : null;
     var nd = q('#__NEXT_DATA__');
-    if (nd) {
+    if (nd && adId) {
       try {
         var data = JSON.parse(nd.textContent);
-        var feat = deepFind(data, function (o) {
-          return Object.prototype.hasOwnProperty.call(o, '/price') || o.uri === '/price';
+        var ad = deepFind(data, function (o) {
+          return typeof o.urn === 'string' && o.urn.indexOf(adId) >= 0 && (o.features || o.subject);
         }, 0);
-        if (feat) {
-          var pf = feat.uri === '/price' ? feat : feat['/price'];
-          var vals = pf && asArray(pf.values);
-          if (vals && vals.length) {
-            var v = vals[0];
-            if (v.key != null && /^\d+([.,]\d+)?$/.test(String(v.key))) setPrice(String(v.key), 'subito', true);
-            else setPrice(firstPriceToken(v.value || ''), 'subito', false);
-          }
-        }
-        if (!res.title) {
-          var ad = deepFind(data, function (o) { return typeof o.subject === 'string' && (o.urn || o.urls || o.features); }, 0);
-          if (ad) res.title = clean(ad.subject);
+        if (ad) {
+          if (ad.features) subitoPrice(ad.features);
+          if (!res.title && typeof ad.subject === 'string') res.title = clean(ad.subject);
         }
       } catch (e) { /* struttura cambiata: si passa ai metodi generici */ }
     }
     if (!res.price) {
-      var cands = qa('[class*="AdInfo_price"], [class*="ad-info__price"], [class*="price"]');
+      // prezzo nel riquadro principale dell'annuncio, non nelle liste di annunci simili
+      var cands = qa('[class*="AdInfo_price"], [class*="ad-info__price"], main [class*="price"], [class*="price"]');
       for (var i = 0; i < cands.length; i++) {
-        var t = text(cands[i]);
+        var c = cands[i];
+        if (c.closest && c.closest('a[href*=".htm"], [class*="item-card"], [class*="ItemCard"], [class*="similar"], [class*="carousel"], aside')) continue;
+        var t = text(c);
         if (t.length < 30 && CURRENCY.test(t) && setPrice(firstPriceToken(t), 'subito', false)) break;
       }
     }
-    var body = document.body ? clean(document.body.textContent).slice(0, 20000) : '';
-    if (/annuncio (e' |è )?(scaduto|non (e' |è )?pi(u'|ù) disponibile|rimosso)|oggetto venduto/i.test(body)) res.available = false;
   }
 
   // ---------- 3. JSON-LD (schema.org) ----------
@@ -338,12 +356,16 @@
   }
 
   // ---------- pagine di verifica anti-bot (Cloudflare, DataDome, ...) ----------
-  if (!res.price) {
+  if (!res.price && !subitoGone) {
     var dt = clean(document.title);
-    if (/^(just a moment|un momento|attention required|access denied|accesso negato|verifica|one more step)/i.test(dt) ||
-        q('#challenge-form') || q('#challenge-running') || q('#challenge-stage') || q('.cf-turnstile') ||
-        q('iframe[src*="challenges.cloudflare.com"]') || q('iframe[src*="captcha-delivery.com"]') ||
-        q('iframe[src*="hcaptcha.com"]') || q('#px-captcha')) {
+    var bt = document.body ? clean(document.body.textContent).slice(0, 1500) : '';
+    if (/^(just a moment|un momento|solo un momento|attendere|attention required|access denied|accesso negato|verifica|one more step|robot check|pardon our interruption)/i.test(dt) ||
+        /performing security verification|verifica di sicurezza in corso|verify you are human|verifica di essere un essere umano|checking your browser|controllo del browser|enable javascript and cookies to continue|inserisci i caratteri|enter the characters you see/i.test(bt) ||
+        window._cf_chl_opt || q('#challenge-form') || q('#challenge-running') || q('#challenge-stage') ||
+        q('#cf-chl-widget') || q('.cf-turnstile') || q('[name="cf-turnstile-response"]') ||
+        q('script[src*="challenge-platform/h/"][src*="orchestrate"]') ||
+        q('iframe[src*="challenges.cloudflare.com"]') || q('script[src*="challenges.cloudflare.com"]') ||
+        q('iframe[src*="captcha-delivery.com"]') || q('iframe[src*="hcaptcha.com"]') || q('#px-captcha')) {
       res.blocked = true;
     }
   }
