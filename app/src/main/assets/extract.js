@@ -359,7 +359,7 @@
   if (!res.price && !subitoGone) {
     var dt = clean(document.title);
     var bt = document.body ? clean(document.body.textContent).slice(0, 1500) : '';
-    if (/^(just a moment|un momento|solo un momento|attendere|attention required|access denied|accesso negato|verifica|one more step|robot check|pardon our interruption)/i.test(dt) ||
+    if (/^(just a moment|un momento|solo un momento|ci siamo quasi|attendere|attention required|access denied|accesso negato|verifica|one more step|robot check|pardon our interruption)/i.test(dt) ||
         /performing security verification|verifica di sicurezza in corso|verify you are human|verifica di essere un essere umano|checking your browser|controllo del browser|enable javascript and cookies to continue|inserisci i caratteri|enter the characters you see/i.test(bt) ||
         window._cf_chl_opt || q('#challenge-form') || q('#challenge-running') || q('#challenge-stage') ||
         q('#cf-chl-widget') || q('.cf-turnstile') || q('[name="cf-turnstile-response"]') ||
