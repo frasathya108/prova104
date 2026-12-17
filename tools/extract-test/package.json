@@ -1,0 +1,13 @@
+{
+  "name": "tracker-prezzi-extract-test",
+  "private": true,
+  "description": "Test dello script che legge i prezzi dalle pagine (app/src/main/assets/extract.js)",
+  "scripts": {
+    "test": "node test.js ../../app/src/main/assets",
+    "live": "node live.js ../../app/src/main/assets"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.0",
+    "puppeteer-core": "^23.10.0"
+  }
+}

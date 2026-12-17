@@ -1,0 +1,71 @@
+name: Compila APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-estrazione:
+    name: Test lettura prezzi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test su pagine di esempio
+        working-directory: tools/extract-test
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
+  siti-reali:
+    name: Prova su siti reali (informativo)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Amazon, Subito, RedGaming e altri
+        working-directory: tools/extract-test
+        run: |
+          npm install --no-audit --no-fund
+          npm run live
+
+  apk:
+    name: Compila e pubblica l'APK
+    needs: test-estrazione
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compila
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Prepara il file
+        run: cp app/build/outputs/apk/release/app-release.apk "TrackerPrezzi-${{ github.run_number }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TrackerPrezzi-${{ github.run_number }}
+          path: TrackerPrezzi-*.apk
+      - name: Pubblica nelle Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Tracker Prezzi ${{ github.run_number }}
+          body: |
+            Scarica **TrackerPrezzi-${{ github.run_number }}.apk** qui sotto e aprilo sul telefono.
+            Si installa sopra la versione precedente senza perdere i prodotti seguiti.
+          files: TrackerPrezzi-${{ github.run_number }}.apk
+          make_latest: true
