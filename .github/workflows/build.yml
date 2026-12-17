@@ -2,7 +2,7 @@ name: Compila APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, tracker-prezzi]
   workflow_dispatch:
 
 permissions:
@@ -59,13 +59,4 @@ jobs:
         with:
           name: TrackerPrezzi-${{ github.run_number }}
           path: TrackerPrezzi-*.apk
-      - name: Pubblica nelle Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: Tracker Prezzi ${{ github.run_number }}
-          body: |
-            Scarica **TrackerPrezzi-${{ github.run_number }}.apk** qui sotto e aprilo sul telefono.
-            Si installa sopra la versione precedente senza perdere i prodotti seguiti.
-          files: TrackerPrezzi-${{ github.run_number }}.apk
-          make_latest: true
+          retention-days: 1
